@@ -26,19 +26,21 @@ const STYLES = `
   }
   .dsh-peak-pricing {
     display: grid;
-    grid-template: minmax(14px, auto) / minmax(0, 1fr);
+    grid-template: minmax(14px, auto) / minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     flex: 0 0 100%;
     box-sizing: border-box;
     min-inline-size: 0;
     padding-inline: var(--dsh-sidebar-row-padding, 12px);
+    container-type: inline-size;
   }
-  .dsh-peak-pricing > span {
-    grid-area: 1 / 1;
-    corner-shape: round;
+  .dsh-peak-pricing > span, .dsh-peak-pricing-countdown::before { corner-shape: round; }
+  /* The lines and the capsule ring share one row-wide gradient, aligned at their start, end, or center. */
+  .dsh-peak-pricing-line, .dsh-peak-pricing-countdown::before {
+    background: var(--dsh-peak-line) left / 100cqi 100% no-repeat;
   }
-  .dsh-peak-pricing-line { block-size: 2px; border-radius: 2px; }
-  .dsh-peak-pricing-dot, .dsh-peak-pricing-countdown { justify-self: center; }
+  .dsh-peak-pricing-line { block-size: 2px; border-radius: 2px 0 0 2px; }
+  .dsh-peak-pricing-line:last-child { border-radius: 0 2px 2px 0; background-position: right; }
   .dsh-peak-pricing-dot {
     inline-size: 7px;
     block-size: 7px;
@@ -46,21 +48,30 @@ const STYLES = `
     background: var(--dsh-peak-period-color);
   }
   .dsh-peak-pricing-countdown {
+    position: relative;
     box-sizing: border-box;
-    min-inline-size: 34px;
-    max-inline-size: 100%;
-    padding: 2px 7px;
-    border: 1px solid var(--dsh-peak-period-color);
-    border-radius: 5px;
-    background-color: color-mix(in srgb, var(--dsh-peak-period-color) 6%, var(--dsw-alias-bg-layer-1));
+    max-inline-size: 100cqi;
+    padding-inline: 6px;
+    border-radius: 7px;
     color: color-mix(in srgb, var(--dsh-peak-period-color) 60%, var(--dsw-alias-label-primary));
-    font-size: 12px;
-    font-weight: 600;
+    font-size: 11px;
+    font-weight: 500;
     line-height: 14px;
     font-variant-numeric: tabular-nums;
     text-align: center;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+  .dsh-peak-pricing-countdown::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    background-position: center;
+    mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+    mask-clip: content-box, border-box;
+    mask-composite: exclude;
   }
 `
 
@@ -91,7 +102,6 @@ function PricingTimeline({ preference, t }: PropsLocale<typeof NS> & { preferenc
   const { period, start, end, segments } = timelineAt(now)
   const percent = (at: number) => 100 * (at - start) / (end - start)
   const stops = segments.map(segment => `${COLORS[segment.period]} ${percent(segment.start)}% ${percent(segment.end)}%`)
-  const background = segments.length === 1 ? COLORS[period] : `linear-gradient(to right, ${stops.join(', ')})`
   const next = showCountdown ? nextChangeAt(now) : undefined
   const minutes = next === undefined ? undefined : Math.ceil((next - now) / MINUTE)
   const duration = minutes === undefined ? undefined : formatDuration(minutes, t)
@@ -104,14 +114,18 @@ function PricingTimeline({ preference, t }: PropsLocale<typeof NS> & { preferenc
     `${beijingClock.format(segment.start)}–${beijingClock.format(segment.end)} ${t(segment.period)}`)
   return createElement('div', {
     className: 'dsh-peak-pricing', role: 'img', title: caption, 'aria-label': `${caption} · ${intervals.join(' · ')}`,
-    style: { '--dsh-peak-period-color': COLORS[period] } as CSSProperties,
+    style: {
+      '--dsh-peak-period-color': COLORS[period],
+      '--dsh-peak-line': `linear-gradient(to right, ${stops.join(', ')})`,
+    } as CSSProperties,
   },
     createElement('style', null, STYLES),
-    createElement('span', { className: 'dsh-peak-pricing-line', style: { background }, 'aria-hidden': true }),
+    createElement('span', { className: 'dsh-peak-pricing-line', 'aria-hidden': true }),
     createElement('span', {
       className: duration === undefined ? 'dsh-peak-pricing-dot' : 'dsh-peak-pricing-countdown',
       'aria-hidden': true,
     }, custom ?? duration),
+    createElement('span', { className: 'dsh-peak-pricing-line', 'aria-hidden': true }),
   )
 }
 
