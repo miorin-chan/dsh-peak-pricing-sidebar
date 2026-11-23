@@ -4,7 +4,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { createElement, useEffect, useState, useSyncExternalStore } from 'react'
+import { createElement, useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { CountdownSettings, countdownPreference, type CountdownPreference } from './countdown-settings.js'
 import { LABELS, NS } from './labels.js'
 import { nextChangeAt, timelineAt, type PricingPeriod } from './schedule.js'
@@ -24,37 +24,41 @@ const STYLES = `
     flex-wrap: wrap;
   }
   .dsh-peak-pricing {
+    display: grid;
+    grid-template: minmax(14px, auto) / minmax(0, 1fr);
+    align-items: center;
     flex: 0 0 100%;
     box-sizing: border-box;
     min-inline-size: 0;
     padding-inline: var(--dsh-sidebar-row-padding, 12px);
-    text-align: center;
   }
-  .dsh-peak-pricing-countdown {
-    display: inline-block;
-    vertical-align: top;
-    padding-inline: 4px;
-    border-radius: 4px;
-    background: #080808;
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 16px;
-    font-variant-numeric: tabular-nums;
+  .dsh-peak-pricing > span {
+    grid-area: 1 / 1;
+    corner-shape: round;
   }
-  .dsh-peak-pricing-readout { line-height: 0; }
-  .dsh-peak-pricing-track {
-    display: grid;
-    grid-template: 14px / minmax(0, 1fr);
-    align-items: center;
-  }
-  .dsh-peak-pricing-track > span { grid-area: 1 / 1; }
   .dsh-peak-pricing-line { block-size: 2px; border-radius: 2px; }
-  .dsh-peak-pricing-line, .dsh-peak-pricing-dot { corner-shape: round; }
+  .dsh-peak-pricing-dot, .dsh-peak-pricing-countdown { justify-self: center; }
   .dsh-peak-pricing-dot {
-    justify-self: center;
     inline-size: 7px;
     block-size: 7px;
     border-radius: 50%;
+    background: var(--dsh-peak-period-color);
+  }
+  .dsh-peak-pricing-countdown {
+    box-sizing: border-box;
+    min-inline-size: 34px;
+    max-inline-size: 100%;
+    padding: 2px 7px;
+    border: 1px solid var(--dsh-peak-period-color);
+    border-radius: 5px;
+    background-color: color-mix(in srgb, var(--dsh-peak-period-color) 6%, var(--dsw-alias-bg-layer-1));
+    color: color-mix(in srgb, var(--dsh-peak-period-color) 60%, var(--dsw-alias-label-primary));
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 14px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    overflow-wrap: anywhere;
   }
 `
 
@@ -103,18 +107,16 @@ function PricingTimeline({ preference, t }: PropsLocale<typeof NS> & { preferenc
   ].join(' · ')
   const intervals = segments.map(segment =>
     `${beijingClock.format(segment.start)}–${beijingClock.format(segment.end)} ${t(segment.period)}`)
-  const color = COLORS[period]
   return createElement('div', {
     className: 'dsh-peak-pricing', role: 'img', title: caption, 'aria-label': `${caption} · ${intervals.join(' · ')}`,
+    style: { '--dsh-peak-period-color': COLORS[period] } as CSSProperties,
   },
     createElement('style', null, STYLES),
-    duration === undefined ? null : createElement('div', { className: 'dsh-peak-pricing-readout', 'aria-hidden': true },
-      createElement('span', { className: 'dsh-peak-pricing-countdown', style: { color } }, duration),
-    ),
-    createElement('div', { className: 'dsh-peak-pricing-track', 'aria-hidden': true },
-      createElement('span', { className: 'dsh-peak-pricing-line', style: { background } }),
-      createElement('span', { className: 'dsh-peak-pricing-dot', style: { backgroundColor: color } }),
-    ),
+    createElement('span', { className: 'dsh-peak-pricing-line', style: { background }, 'aria-hidden': true }),
+    createElement('span', {
+      className: duration === undefined ? 'dsh-peak-pricing-dot' : 'dsh-peak-pricing-countdown',
+      'aria-hidden': true,
+    }, duration),
   )
 }
 
