@@ -91,7 +91,16 @@ const STYLES = `
   }
   .dsh-peak-countdown-format-editor input::placeholder { color: var(--dsw-alias-label-secondary); }
   .dsh-peak-countdown-format-editor input[aria-invalid='true'] { border-color: var(--dsw-alias-state-error-primary); }
-  .dsh-peak-countdown-format-editor button { cursor: pointer; flex-shrink: 0; }
+  .dsh-peak-countdown-format-editor button {
+    display: grid;
+    place-items: center;
+    inline-size: 28px;
+    padding: 0;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
   .dsh-peak-countdown-format-editor button:disabled { cursor: default; opacity: 0.55; }
   .dsh-peak-countdown-format-editor button:enabled:hover { background: var(--dsw-alias-interactive-bg-hover); }
   .dsh-peak-countdown-format-note {
@@ -143,6 +152,7 @@ export function CountdownSettings({ preference, t }: PropsLocale<typeof NS> & { 
   const [draft, setDraft] = useState<string>()
   const [failed, setFailed] = useState(false)
   const inputId = useId()
+  const resetLabel = t('resetFormat')
   const text = draft ?? template
   const candidate = text.trim()
   const preview = formatDurationTemplate(147, candidate || EXAMPLE_TEMPLATE)
@@ -184,8 +194,9 @@ export function CountdownSettings({ preference, t }: PropsLocale<typeof NS> & { 
           },
         }),
         createElement('button', {
-          type: 'button', disabled: text === '' && template === '', onClick: () => saveTemplate(''),
-        }, t('resetFormat')),
+          type: 'button', title: resetLabel, 'aria-label': resetLabel,
+          disabled: text === '' && template === '', onClick: () => saveTemplate(''),
+        }, createElement('span', { 'aria-hidden': true }, '↺')),
       ),
     ),
     createElement('p', { id: `${inputId}-help`, className: 'dsh-peak-countdown-format-note' }, t('formatHelp')),
