@@ -76,12 +76,14 @@ test('the distributed Client registers its wide footer and its own localized bun
   assert.equal(timeline.props.preference, settings.props.preference)
   assert.deepEqual([...dictionaries.keys()].sort(), ['de', 'en', 'es', 'fr', 'ja', 'pt', 'ru', 'zh'])
   assert.equal(dictionaries.get('zh')?.showCountdown, '显示下次换色倒计时')
+  assert.equal(dictionaries.get('zh')?.countdownFormat, '倒计时格式')
+  for (const labels of dictionaries.values()) assert.ok(labels.countdownFormat && labels.localizedFormat)
   dispose()
   assert.equal(entries.size, 0)
   assert.equal(dictionaries.size, 0)
 })
 
-test('the display preference defaults off, persists across mounts and survives a rejected write', () => {
+test('display preferences persist independently and survive a rejected write', () => {
   const data = new Map<string, string>()
   const browser = {
     localStorage: {
@@ -94,20 +96,33 @@ test('the display preference defaults off, persists across mounts and survives a
   const firstMount = mount(browser)
   const preference = firstMount.entries.get(footer)?.({ wide: true, t: String })?.props.preference
   assert.ok(preference)
-  assert.equal(preference.getSnapshot(), false)
+  assert.equal(preference.getEnabled(), false)
+  assert.equal(preference.getFormat(), 'localized')
+  data.set('dsh.peak-pricing.show-countdown', 'true')
+  assert.equal(preference.getEnabled(), true)
+  assert.equal(preference.getFormat(), 'localized')
   let changes = 0
   const stop = preference.subscribe(() => { changes += 1 })
-  assert.equal(preference.set(true), true)
+  assert.equal(preference.setFormat('iso'), true)
   assert.equal(changes, 1)
+  assert.equal(preference.getEnabled(), true)
+  assert.equal(preference.setEnabled(false), true)
+  assert.equal(changes, 2)
+  assert.equal(preference.getFormat(), 'iso')
   stop()
   firstMount.dispose()
 
   const secondMount = mount(browser)
   const restored = secondMount.entries.get(config)?.({ view: 'page', t: String })?.props.preference
   assert.ok(restored)
-  assert.equal(restored.getSnapshot(), true)
+  assert.equal(restored.getEnabled(), false)
+  assert.equal(restored.getFormat(), 'iso')
   browser.localStorage.setItem = () => { throw new Error('Storage unavailable') }
-  assert.equal(restored.set(false), false)
-  assert.equal(restored.getSnapshot(), true)
+  assert.equal(restored.setEnabled(true), false)
+  assert.equal(restored.setFormat('localized'), false)
+  assert.equal(restored.getEnabled(), false)
+  assert.equal(restored.getFormat(), 'iso')
+  data.set('dsh.peak-pricing.countdown-format', 'unknown')
+  assert.equal(restored.getFormat(), 'localized')
   secondMount.dispose()
 })
