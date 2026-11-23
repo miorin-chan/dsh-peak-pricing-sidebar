@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Linha do tempo de tarifas",
+    "description": "Mostra acima da conta os horários de pico, fora de pico e feriados da DeepSeek, numa linha de seis horas antes e depois da hora atual."
+  }
+}

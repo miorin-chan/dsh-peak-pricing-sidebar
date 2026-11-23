@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { periodAt, timelineAt } from '../src/client/schedule.ts'
+
+const beijing = (dateAndTime: string) => Date.parse(`${dateAndTime}+08:00`)
+const hours = (count: number) => count * 3_600_000
+
+test('weekday peak windows include the start and exclude the end', () => {
+  for (const [hour, before, after] of [
+    ['09:00', 'valley', 'peak'], ['12:00', 'peak', 'valley'],
+    ['14:00', 'valley', 'peak'], ['18:00', 'peak', 'valley'],
+  ]) {
+    const edge = beijing(`2026-11-24T${hour}:00`)
+    assert.equal(periodAt(edge - 1), before)
+    assert.equal(periodAt(edge), after)
+  }
+})
+
+test('holidays take precedence over weekday peaks and weekends', () => {
+  const holidayStart = beijing('2027-01-01T00:00:00')
+  const holidayEnd = beijing('2027-01-04T00:00:00')
+  assert.equal(periodAt(holidayStart - 1), 'valley')
+  assert.equal(periodAt(holidayStart), 'holiday')
+  assert.equal(periodAt(beijing('2027-01-01T09:00:00')), 'holiday')
+  assert.equal(periodAt(holidayEnd - 1), 'holiday')
+  assert.equal(periodAt(holidayEnd), 'valley')
+  assert.equal(periodAt(beijing('2027-01-04T09:00:00')), 'peak')
+  assert.equal(periodAt(beijing('2027-01-31T14:00:00')), 'valley') // Sunday adjusted to a working day
+  assert.equal(periodAt(beijing('2027-06-09T14:00:00')), 'holiday') // single-day holiday
+})
+
+test('the midpoint is now and the line shows the surrounding 12 hours', () => {
+  const detroit = Date.parse('2026-11-23T21:30:00-05:00')
+  const now = beijing('2026-11-24T10:30:00')
+  const schedule = timelineAt(now)
+  assert.deepEqual(timelineAt(detroit), schedule)
+  assert.deepEqual(schedule, {
+    period: 'peak', start: now - hours(6), end: now + hours(6),
+    segments: [
+      { period: 'valley', start: now - hours(6), end: now - hours(1.5) },
+      { period: 'peak', start: now - hours(1.5), end: now + hours(1.5) },
+      { period: 'valley', start: now + hours(1.5), end: now + hours(3.5) },
+      { period: 'peak', start: now + hours(3.5), end: now + hours(6) },
+    ],
+  })
+})
+
+test('holiday midnight changes the color even when the price stays at the off-peak rate', () => {
+  const now = beijing('2026-09-25T01:30:00')
+  const midnight = beijing('2026-09-25T00:00:00')
+  assert.deepEqual(timelineAt(now), {
+    period: 'holiday', start: now - hours(6), end: now + hours(6),
+    segments: [
+      { period: 'valley', start: now - hours(6), end: midnight },
+      { period: 'holiday', start: midnight, end: now + hours(6) },
+    ],
+  })
+  const midday = beijing('2026-10-03T12:00:00')
+  assert.deepEqual(timelineAt(midday).segments, [
+    { period: 'holiday', start: midday - hours(6), end: midday + hours(6) },
+  ])
+})
+
+test('a transition on the midpoint selects the new color and one on an endpoint creates no empty segment', () => {
+  const before = beijing('2026-11-24T03:00:00')
+  assert.deepEqual(timelineAt(before).segments, [
+    { period: 'valley', start: before - hours(6), end: before + hours(6) },
+  ])
+  const at = beijing('2026-11-24T09:00:00')
+  const atPeak = timelineAt(at)
+  assert.equal(atPeak.period, 'peak')
+  assert.deepEqual(atPeak.segments.slice(0, 2), [
+    { period: 'valley', start: at - hours(6), end: at },
+    { period: 'peak', start: at, end: at + hours(3) },
+  ])
+})

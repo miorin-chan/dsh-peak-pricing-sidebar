@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Zeitleiste für Spitzenpreise",
+    "description": "Zeigt oberhalb des Kontos die Spitzenzeiten, Nebenzeiten und Feiertage für DeepSeek an, jeweils sechs Stunden vor und nach jetzt."
+  }
+}

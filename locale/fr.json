@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Frise des heures tarifaires",
+    "description": "Affiche au-dessus du compte les heures pleines, creuses et fériées de DeepSeek, sur six heures de part et d’autre de l’instant présent."
+  }
+}
