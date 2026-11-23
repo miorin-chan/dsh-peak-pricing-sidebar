@@ -39,20 +39,32 @@ export function periodAt(time: number): PricingPeriod {
   return PEAK_WINDOWS.some(([start, end]) => start <= hour && hour < end) ? 'peak' : 'valley'
 }
 
+function* boundariesBetween(start: number, end: number): Generator<number> {
+  const firstDay = Math.floor((start + BEIJING_OFFSET) / DAY) * DAY - BEIJING_OFFSET
+  for (let day = firstDay; day < end; day += DAY) {
+    for (const hour of TRANSITION_HOURS) {
+      const at = day + hour * HOUR
+      if (start < at && at < end) yield at
+    }
+  }
+}
+
+/** Find the next color change, including one beyond the visible window. */
+export function nextChangeAt(now: number): number | undefined {
+  if (!Number.isFinite(now)) return undefined
+  const current = periodAt(now)
+  // Outside the published holidays, even a full weekend ends within three days.
+  const horizon = Math.max(now, HOLIDAYS.at(-1)?.end ?? now) + 3 * DAY
+  for (const at of boundariesBetween(now, horizon)) {
+    if (periodAt(at) !== current) return at
+  }
+}
+
 /** Clip adjacent pricing periods to the 12-hour window. Boundaries are epoch milliseconds. */
 export function timelineAt(now: number) {
   const start = now - HALF_WINDOW
   const end = now + HALF_WINDOW
-  const firstDay = Math.floor((start + BEIJING_OFFSET) / DAY) * DAY - BEIJING_OFFSET
-  const boundaries = [start]
-  for (let day = firstDay; day < end; day += DAY) {
-    for (const hour of TRANSITION_HOURS) {
-      const at = day + hour * HOUR
-      if (start < at && at < end) boundaries.push(at)
-    }
-  }
-  boundaries.push(end)
-
+  const boundaries = [start, ...boundariesBetween(start, end), end]
   const segments: TimelineSegment[] = []
   for (let index = 0; index < boundaries.length - 1; index += 1) {
     const from = boundaries[index]

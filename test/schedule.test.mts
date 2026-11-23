@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { periodAt, timelineAt } from '../src/client/schedule.ts'
+import { nextChangeAt, periodAt, timelineAt } from '../src/client/schedule.ts'
 
 const beijing = (dateAndTime: string) => Date.parse(`${dateAndTime}+08:00`)
 const hours = (count: number) => count * 3_600_000
@@ -73,4 +73,19 @@ test('a transition on the midpoint selects the new color and one on an endpoint 
     { period: 'valley', start: at - hours(6), end: at },
     { period: 'peak', start: at, end: at + hours(3) },
   ])
+})
+
+test('the countdown changes target at the same instant as the current color', () => {
+  const noon = beijing('2026-11-24T12:00:00')
+  assert.equal(nextChangeAt(noon - 1), noon)
+  assert.equal(nextChangeAt(noon), beijing('2026-11-24T14:00:00'))
+})
+
+test('the countdown skips a full weekend and the days within a continuous holiday', () => {
+  assert.equal(nextChangeAt(beijing('2026-11-27T19:00:00')), beijing('2026-11-30T09:00:00'))
+  const start = beijing('2027-02-05T00:00:00')
+  const end = beijing('2027-02-14T00:00:00')
+  assert.equal(nextChangeAt(start - 1), start)
+  assert.equal(nextChangeAt(start), end)
+  assert.equal(nextChangeAt(end), beijing('2027-02-15T09:00:00'))
 })

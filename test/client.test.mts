@@ -3,14 +3,21 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { test } from 'node:test'
 import * as React from 'react'
+import type { CountdownPreference } from '../src/client/countdown-settings.ts'
 
-type FooterEntry = (props: { wide: boolean; t: (key: string) => string }) => React.ReactElement | null
+const id = 'dsh-peak-pricing-sidebar'
+const bundleName = '@miorin/dsh-peak-pricing-sidebar'
+const footer = 'sidebar.footer.action'
+const config = 'plugins.bundle.config'
+type Entry = (props: { wide?: boolean; view?: string; t: (key: string) => string }) => React.ReactElement<{
+  preference: CountdownPreference
+}> | null
 
-function loadClient() {
+function loadClient(browser = {}) {
   let plugin: { inject: string[]; apply: (ctx: unknown) => void } | undefined
   runInNewContext(readFileSync(new URL('../client.js', import.meta.url), 'utf8'), {
-    window: { __ModuleLoader__: { load: ({ id, factory }) => {
-      assert.equal(id, '@miorin/dsh-peak-pricing-sidebar')
+    window: { ...browser, __ModuleLoader__: { load: ({ id, factory }) => {
+      assert.equal(id, bundleName)
       plugin = factory((name: string) => {
         assert.equal(name, 'react')
         return React
@@ -21,40 +28,86 @@ function loadClient() {
   return plugin
 }
 
-test('the distributed Client adds and removes its localized wide-only footer entry', () => {
-  const plugin = loadClient()
+function mount(browser = {}) {
+  const plugin = loadClient(browser)
   const disposers: Array<() => void> = []
   const dictionaries = new Map<string, Record<string, string>>()
-  let entry: FooterEntry | undefined
+  const entries = new Map<string, Entry>()
   assert.deepEqual(Array.from(plugin.inject), ['slots', 'locale'])
   plugin.apply({
     effect: (activate: () => () => void) => disposers.push(activate()),
     locale: { register: (namespace: string, labels: Record<string, Record<string, string>>) => {
-      assert.equal(namespace, 'dsh-peak-pricing-sidebar')
+      assert.equal(namespace, id)
       for (const [locale, dictionary] of Object.entries(labels)) dictionaries.set(locale, dictionary)
       return () => dictionaries.clear()
     } },
     slots: {
-      inject: (name: string, mount: () => () => void) => {
-        assert.equal(name, 'sidebar.footer.action')
-        disposers.push(mount())
+      inject: (name: string, activate: () => () => void) => {
+        assert.ok(name === footer || name === config)
+        disposers.push(activate())
       },
-      register: (meta: { id: string; name: string; order: number; locale: string }, render: FooterEntry) => {
-        assert.equal(meta.id, 'dsh-peak-pricing-sidebar')
-        assert.equal(meta.name, 'sidebar.footer.action')
-        assert.equal(meta.locale, meta.id)
-        assert.equal(meta.order, 200)
-        entry = render
-        return () => { entry = undefined }
+      register: (meta: { name: string; id?: string; key?: string; order?: number; locale: string }, render: Entry) => {
+        assert.equal(meta.locale, id)
+        if (meta.name === footer) {
+          assert.equal(meta.id, id)
+          assert.equal(meta.order, 200)
+        } else {
+          assert.equal(meta.name, config)
+          assert.equal(meta.key, bundleName)
+        }
+        entries.set(meta.name, render)
+        return () => { entries.delete(meta.name) }
       },
     },
   })
-  assert.ok(entry)
-  assert.equal(entry({ wide: false, t: String }), null)
-  assert.ok(React.isValidElement(entry({ wide: true, t: String })))
+  return { entries, dictionaries, dispose: () => disposers.reverse().forEach(dispose => dispose()) }
+}
+
+test('the distributed Client registers its wide footer and its own localized bundle detail', () => {
+  const { entries, dictionaries, dispose } = mount()
+  const renderFooter = entries.get(footer)
+  const renderConfig = entries.get(config)
+  assert.ok(renderFooter && renderConfig)
+  assert.equal(renderFooter({ wide: false, t: String }), null)
+  assert.equal(renderConfig({ view: 'summary', t: String }), null)
+  const timeline = renderFooter({ wide: true, t: String })
+  const settings = renderConfig({ view: 'page', t: String })
+  assert.ok(React.isValidElement(timeline) && React.isValidElement(settings))
+  assert.equal(timeline.props.preference, settings.props.preference)
   assert.deepEqual([...dictionaries.keys()].sort(), ['de', 'en', 'es', 'fr', 'ja', 'pt', 'ru', 'zh'])
-  assert.equal(dictionaries.get('zh')?.holiday, '节假日')
-  for (const dispose of disposers.reverse()) dispose()
-  assert.equal(entry, undefined)
+  assert.equal(dictionaries.get('zh')?.showCountdown, '显示下次换色倒计时')
+  dispose()
+  assert.equal(entries.size, 0)
   assert.equal(dictionaries.size, 0)
+})
+
+test('the display preference defaults off, persists across mounts and survives a rejected write', () => {
+  const data = new Map<string, string>()
+  const browser = {
+    localStorage: {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => { data.set(key, value) },
+    },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }
+  const firstMount = mount(browser)
+  const preference = firstMount.entries.get(footer)?.({ wide: true, t: String })?.props.preference
+  assert.ok(preference)
+  assert.equal(preference.getSnapshot(), false)
+  let changes = 0
+  const stop = preference.subscribe(() => { changes += 1 })
+  assert.equal(preference.set(true), true)
+  assert.equal(changes, 1)
+  stop()
+  firstMount.dispose()
+
+  const secondMount = mount(browser)
+  const restored = secondMount.entries.get(config)?.({ view: 'page', t: String })?.props.preference
+  assert.ok(restored)
+  assert.equal(restored.getSnapshot(), true)
+  browser.localStorage.setItem = () => { throw new Error('Storage unavailable') }
+  assert.equal(restored.set(false), false)
+  assert.equal(restored.getSnapshot(), true)
+  secondMount.dispose()
 })
