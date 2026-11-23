@@ -1,10 +1,11 @@
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
-import { createElement, useState, useSyncExternalStore, type ChangeEvent } from 'react'
-import type { CountdownFormat } from './duration.js'
+import { createElement, useId, useState, useSyncExternalStore, type ChangeEvent, type KeyboardEvent } from 'react'
+import { formatDurationTemplate } from './duration.js'
 import type { NS } from './labels.js'
 
 const ENABLED_KEY = 'dsh.peak-pricing.show-countdown'
 const FORMAT_KEY = 'dsh.peak-pricing.countdown-format'
+const EXAMPLE_TEMPLATE = 'HH:mm'
 
 type PreferenceBrowser = Pick<Window, 'localStorage' | 'addEventListener' | 'removeEventListener'>
 
@@ -21,7 +22,11 @@ export function countdownPreference(browser: PreferenceBrowser) {
   }
   return {
     getEnabled: () => read(ENABLED_KEY) === 'true',
-    getFormat: (): CountdownFormat => read(FORMAT_KEY) === 'iso' ? 'iso' : 'localized',
+    getTemplate() {
+      const stored = read(FORMAT_KEY)?.trim() ?? ''
+      // Older selections ('iso' and 'localized') fall back to localized display.
+      return formatDurationTemplate(0, stored) === undefined ? '' : stored
+    },
     subscribe(listener: () => void) {
       const onStorage = (event: StorageEvent) => {
         if (event.key === ENABLED_KEY || event.key === FORMAT_KEY || event.key === null) listener()
@@ -34,7 +39,10 @@ export function countdownPreference(browser: PreferenceBrowser) {
       }
     },
     setEnabled: (enabled: boolean) => write(ENABLED_KEY, String(enabled)),
-    setFormat: (format: CountdownFormat) => write(FORMAT_KEY, format),
+    setTemplate(template: string) {
+      const normalized = template.trim()
+      return (normalized === '' || formatDurationTemplate(0, normalized) !== undefined) && write(FORMAT_KEY, normalized)
+    },
   }
 }
 
@@ -59,19 +67,42 @@ const STYLES = `
     cursor: pointer;
   }
   .dsh-peak-countdown-format { flex-wrap: wrap; }
-  .dsh-peak-countdown-format select {
-    min-block-size: 28px;
+  .dsh-peak-countdown-format-editor {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-inline-size: 0;
     max-inline-size: 100%;
+  }
+  .dsh-peak-countdown-format-editor input, .dsh-peak-countdown-format-editor button {
+    box-sizing: border-box;
+    min-block-size: 28px;
     padding-inline: 8px;
     border: 1px solid var(--dsw-alias-border-l3);
     border-radius: 6px;
-    background: var(--dsw-alias-bg-layer-1);
     color: inherit;
     font: inherit;
-    cursor: pointer;
+    background: var(--dsw-alias-bg-layer-1);
   }
-  body[data-ds-dark-theme] .dsh-peak-countdown-format select { color-scheme: dark; }
-  .dsh-peak-countdown-setting:focus-visible, .dsh-peak-countdown-format select:focus-visible {
+  .dsh-peak-countdown-format-editor input {
+    inline-size: 11rem;
+    min-inline-size: 0;
+    font-family: ui-monospace, monospace;
+  }
+  .dsh-peak-countdown-format-editor input::placeholder { color: var(--dsw-alias-label-secondary); }
+  .dsh-peak-countdown-format-editor input[aria-invalid='true'] { border-color: var(--dsw-alias-state-error-primary); }
+  .dsh-peak-countdown-format-editor button { cursor: pointer; flex-shrink: 0; }
+  .dsh-peak-countdown-format-editor button:disabled { cursor: default; opacity: 0.55; }
+  .dsh-peak-countdown-format-editor button:enabled:hover { background: var(--dsw-alias-interactive-bg-hover); }
+  .dsh-peak-countdown-format-note {
+    margin: 4px 0 0;
+    color: var(--dsw-alias-label-secondary);
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .dsh-peak-countdown-format-note[role='alert'] { color: var(--dsw-alias-state-error-primary); }
+  .dsh-peak-countdown-setting:focus-visible, .dsh-peak-countdown-format-editor :focus-visible {
     outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-brand-primary));
     outline-offset: 2px;
   }
@@ -108,8 +139,23 @@ const STYLES = `
 
 export function CountdownSettings({ preference, t }: PropsLocale<typeof NS> & { preference: CountdownPreference }) {
   const enabled = useSyncExternalStore(preference.subscribe, preference.getEnabled)
-  const format = useSyncExternalStore(preference.subscribe, preference.getFormat)
+  const template = useSyncExternalStore(preference.subscribe, preference.getTemplate)
+  const [draft, setDraft] = useState<string>()
   const [failed, setFailed] = useState(false)
+  const inputId = useId()
+  const text = draft ?? template
+  const candidate = text.trim()
+  const preview = formatDurationTemplate(147, candidate || EXAMPLE_TEMPLATE)
+
+  function saveTemplate(value: string) {
+    const saved = value === preference.getTemplate() || preference.setTemplate(value)
+    setFailed(!saved)
+    if (saved) setDraft(undefined)
+  }
+
+  function commitTemplate() {
+    if (draft !== undefined && preview !== undefined) saveTemplate(candidate)
+  }
 
   return createElement('div', null,
     createElement('style', null, STYLES),
@@ -120,19 +166,34 @@ export function CountdownSettings({ preference, t }: PropsLocale<typeof NS> & { 
       t('showCountdown'),
       createElement('span', { className: 'dsh-peak-countdown-switch-track', 'aria-hidden': true }),
     ),
-    createElement('label', { className: 'dsh-peak-countdown-format' },
-      t('countdownFormat'),
-      createElement('select', {
-        value: format,
-        onChange: ({ currentTarget }: ChangeEvent<HTMLSelectElement>) => {
-          const value = currentTarget.value
-          if (value === 'localized' || value === 'iso') setFailed(!preference.setFormat(value))
-        },
-      },
-        createElement('option', { value: 'localized' }, t('localizedFormat')),
-        createElement('option', { value: 'iso' }, 'ISO 8601'),
+    createElement('div', { className: 'dsh-peak-countdown-format' },
+      createElement('label', { htmlFor: inputId }, t('countdownFormat')),
+      createElement('div', { className: 'dsh-peak-countdown-format-editor' },
+        createElement('input', {
+          type: 'text', id: inputId, value: text, placeholder: t('localizedFormat'),
+          spellCheck: false, autoComplete: 'off', autoCapitalize: 'off',
+          'aria-describedby': `${inputId}-help ${inputId}-preview`,
+          'aria-invalid': preview === undefined || undefined,
+          onChange: ({ currentTarget }: ChangeEvent<HTMLInputElement>) => setDraft(currentTarget.value),
+          onBlur: commitTemplate,
+          onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+              event.preventDefault()
+              commitTemplate()
+            }
+          },
+        }),
+        createElement('button', {
+          type: 'button', disabled: text === '' && template === '', onClick: () => saveTemplate(''),
+        }, t('resetFormat')),
       ),
     ),
+    createElement('p', { id: `${inputId}-help`, className: 'dsh-peak-countdown-format-note' }, t('formatHelp')),
+    createElement('p', {
+      id: `${inputId}-preview`, className: 'dsh-peak-countdown-format-note', role: preview === undefined ? 'alert' : undefined,
+    }, preview === undefined ? t('invalidFormat') : t('formatPreview', {
+      duration: candidate === '' ? `${EXAMPLE_TEMPLATE} → ${preview}` : preview,
+    })),
     failed && createElement('p', { className: 'dsh-peak-countdown-save-error', role: 'alert' }, t('saveFailed')),
   )
 }

@@ -6,7 +6,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { createElement, useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { CountdownSettings, countdownPreference, type CountdownPreference } from './countdown-settings.js'
-import { formatDuration } from './duration.js'
+import { formatDuration, formatDurationTemplate } from './duration.js'
 import { LABELS, NS } from './labels.js'
 import { nextChangeAt, timelineAt, type PricingPeriod } from './schedule.js'
 
@@ -59,13 +59,14 @@ const STYLES = `
     line-height: 14px;
     font-variant-numeric: tabular-nums;
     text-align: center;
+    white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
 `
 
 function PricingTimeline({ preference, t }: PropsLocale<typeof NS> & { preference: CountdownPreference }) {
   const showCountdown = useSyncExternalStore(preference.subscribe, preference.getEnabled)
-  const format = useSyncExternalStore(preference.subscribe, preference.getFormat)
+  const template = useSyncExternalStore(preference.subscribe, preference.getTemplate)
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     let timer: number
@@ -92,10 +93,12 @@ function PricingTimeline({ preference, t }: PropsLocale<typeof NS> & { preferenc
   const stops = segments.map(segment => `${COLORS[segment.period]} ${percent(segment.start)}% ${percent(segment.end)}%`)
   const background = segments.length === 1 ? COLORS[period] : `linear-gradient(to right, ${stops.join(', ')})`
   const next = showCountdown ? nextChangeAt(now) : undefined
-  const duration = next === undefined ? undefined : formatDuration(Math.ceil((next - now) / MINUTE), t)
+  const minutes = next === undefined ? undefined : Math.ceil((next - now) / MINUTE)
+  const duration = minutes === undefined ? undefined : formatDuration(minutes, t)
+  const custom = minutes === undefined || template === '' ? undefined : formatDurationTemplate(minutes, template)
   const caption = [
     t(period), 'DeepSeek', `${t('beijing')} ${beijingClock.format(now)}`,
-    ...(duration === undefined ? [] : [t('remaining', { duration: duration.localized })]),
+    ...(duration === undefined ? [] : [t('remaining', { duration })]),
   ].join(' · ')
   const intervals = segments.map(segment =>
     `${beijingClock.format(segment.start)}–${beijingClock.format(segment.end)} ${t(segment.period)}`)
@@ -108,7 +111,7 @@ function PricingTimeline({ preference, t }: PropsLocale<typeof NS> & { preferenc
     createElement('span', {
       className: duration === undefined ? 'dsh-peak-pricing-dot' : 'dsh-peak-pricing-countdown',
       'aria-hidden': true,
-    }, duration?.[format]),
+    }, custom ?? duration),
   )
 }
 

@@ -1,21 +1,34 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { formatDuration } from '../src/client/duration.ts'
+import { formatDuration, formatDurationTemplate } from '../src/client/duration.ts'
 import { LABELS } from '../src/client/labels.ts'
 
 const chinese: Parameters<typeof formatDuration>[1] = (key, values) => LABELS.zh[key].replace('{value}', String(values?.value))
 
-test('the two formats represent the same minute, hour and day components', () => {
+test('the localized format uses minute, hour and day labels', () => {
+  assert.equal(formatDuration(0, chinese), '0分')
+  assert.equal(formatDuration(112, chinese), '1小时 52分')
+  assert.equal(formatDuration(12945, chinese), '8天 23小时 45分')
+})
+
+test('custom formatting pads units and preserves the whole countdown across days', () => {
   const cases = [
-    [0, 'PT0M', '0分'],
-    [1, 'PT1M', '1分'],
-    [120, 'PT2H', '2小时'],
-    [112, 'PT1H52M', '1小时 52分'],
-    [1440, 'P1D', '1天'],
-    [3720, 'P2DT14H', '2天 14小时'],
-    [12945, 'P8DT23H45M', '8天 23小时 45分'],
+    [7, 'HH:mm', '00:07'],
+    [147, 'HH:mm', '02:27'],
+    [147, 'H小时 m分', '2小时 27分'],
+    [147, 'm分', '147分'],
+    [1567, 'hh:MM', '26:07'],
+    [1567, 'DD天 HH:mm', '01天 02:07'],
+    [1567, 'D天 m分', '1天 127分'],
+    [12945, 'D[d] H[h] mm[m]', '8d 23h 45m'],
   ] as const
-  for (const [minutes, iso, localized] of cases) {
-    assert.deepEqual(formatDuration(minutes, chinese), { iso, localized })
+  for (const [minutes, template, expected] of cases) {
+    assert.equal(formatDurationTemplate(minutes, template), expected)
+  }
+})
+
+test('custom formatting rejects unknown, malformed and literal-only templates', () => {
+  for (const template of ['', 'iso', 'localized', 'HH:mm:ss', 'HHH:mm', 'HH:[text', 'HH:]m', '[HH]', '2:27']) {
+    assert.equal(formatDurationTemplate(147, template), undefined)
   }
 })
