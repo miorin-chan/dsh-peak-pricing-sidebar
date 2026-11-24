@@ -9,7 +9,12 @@ const id = 'dsh-peak-pricing-sidebar'
 const bundleName = '@miorin/dsh-peak-pricing-sidebar'
 const footer = 'sidebar.footer.action'
 const config = 'plugins.bundle.config'
-type Entry = (props: { wide?: boolean; view?: string; t: (key: string) => string }) => React.ReactElement<{
+const detail = 'plugins.detail.section'
+type DetailSubject = { kind: 'row' } | {
+  kind: 'bundle'
+  pkg: { name: string; enabled: boolean; rows: { rowId: string; moduleName: string; enabled: boolean }[] }
+}
+type Entry = (props: { wide?: boolean; view?: string; subject?: DetailSubject; t: (key: string) => string }) => React.ReactElement<{
   preference: CountdownPreference
 }> | null
 
@@ -43,7 +48,7 @@ function mount(browser = {}) {
     } },
     slots: {
       inject: (name: string, activate: () => () => void) => {
-        assert.ok(name === footer || name === config)
+        assert.ok(name === footer || name === config || name === detail)
         disposers.push(activate())
       },
       register: (meta: { name: string; id?: string; key?: string; order?: number; locale: string }, render: Entry) => {
@@ -51,9 +56,11 @@ function mount(browser = {}) {
         if (meta.name === footer) {
           assert.equal(meta.id, id)
           assert.equal(meta.order, 200)
-        } else {
-          assert.equal(meta.name, config)
+        } else if (meta.name === config) {
           assert.equal(meta.key, bundleName)
+        } else {
+          assert.equal(meta.name, detail)
+          assert.equal(meta.id, id)
         }
         entries.set(meta.name, render)
         return () => { entries.delete(meta.name) }
@@ -83,6 +90,24 @@ test('the distributed Client registers its wide footer and its own localized bun
   dispose()
   assert.equal(entries.size, 0)
   assert.equal(dictionaries.size, 0)
+})
+
+test('the aggregate detail exposes the same settings only when its timeline row is enabled', () => {
+  const { entries, dispose } = mount()
+  const render = entries.get(detail)
+  assert.ok(render)
+  const row = { rowId: id, moduleName: bundleName, enabled: true }
+  const aggregate = { name: '@miorin/dsh-atlas-list', enabled: true, rows: [row] }
+  const section = (pkg: typeof aggregate) => render({ subject: { kind: 'bundle', pkg }, t: String })
+  const standalone = entries.get(config)?.({ view: 'page', t: String })
+  assert.ok(standalone)
+  assert.equal(section(aggregate)?.props.preference, standalone.props.preference)
+  assert.equal(section({ ...aggregate, name: bundleName }), null)
+  assert.equal(section({ ...aggregate, enabled: false }), null)
+  assert.equal(section({ ...aggregate, rows: [] }), null)
+  assert.equal(section({ ...aggregate, rows: [{ ...row, enabled: false }] }), null)
+  assert.equal(render({ subject: { kind: 'row' }, t: String }), null)
+  dispose()
 })
 
 test('display preferences persist independently and survive a rejected write', () => {
