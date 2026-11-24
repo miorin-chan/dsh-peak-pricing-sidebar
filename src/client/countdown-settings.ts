@@ -144,6 +144,15 @@ const STYLES = `
     background: var(--dsw-alias-label-primary-foreground);
   }
   .dsh-peak-countdown-save-error { margin: 4px 0 0; color: var(--dsw-alias-label-secondary); }
+  /* @deepseek-ai/dsh-client-ui-plugin-manager 0.2.2-rc.5, src/client/PluginManagerPage.tsx & PluginManagerPage.module.css:
+     .detailSections flex column and [data-slot="plugins.detail.section"] display:contents. */
+  [data-plugin-detail] > div:has(> [data-slot="plugins.detail.section"] > .dsh-peak-countdown-settings) > [data-detail-document] {
+    order: -2;
+  }
+  [data-plugin-detail] > div:has(> [data-slot="plugins.detail.section"] > .dsh-peak-countdown-settings) > [data-plugin-config],
+  [data-plugin-detail] [data-slot="plugins.detail.section"] > .dsh-peak-countdown-settings {
+    order: -1;
+  }
 `
 
 export function CountdownSettings({ preference, t }: PropsLocale<typeof NS> & { preference: CountdownPreference }) {
@@ -167,7 +176,7 @@ export function CountdownSettings({ preference, t }: PropsLocale<typeof NS> & { 
     if (draft !== undefined && preview !== undefined) saveTemplate(candidate)
   }
 
-  return createElement('div', null,
+  return createElement('div', { className: 'dsh-peak-countdown-settings' },
     createElement('style', null, STYLES),
     createElement('button', {
       type: 'button', role: 'switch', className: 'dsh-peak-countdown-setting', 'aria-checked': enabled,

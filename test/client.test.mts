@@ -18,14 +18,14 @@ type Entry = (props: { wide?: boolean; view?: string; subject?: DetailSubject; t
   preference: CountdownPreference
 }> | null
 
-function loadClient(browser = {}) {
+function loadClient(browser = {}, reactHooks: Record<string, unknown> = {}) {
   let plugin: { inject: string[]; apply: (ctx: unknown) => void } | undefined
   runInNewContext(readFileSync(new URL('../client.js', import.meta.url), 'utf8'), {
     window: { ...browser, __ModuleLoader__: { load: ({ id, factory }) => {
       assert.equal(id, bundleName)
       plugin = factory((name: string) => {
         assert.equal(name, 'react')
-        return React
+        return { ...React, ...reactHooks }
       })
     } } },
   })
@@ -33,8 +33,8 @@ function loadClient(browser = {}) {
   return plugin
 }
 
-function mount(browser = {}) {
-  const plugin = loadClient(browser)
+function mount(browser = {}, reactHooks: Record<string, unknown> = {}) {
+  const plugin = loadClient(browser, reactHooks)
   const disposers: Array<() => void> = []
   const dictionaries = new Map<string, Record<string, string>>()
   const entries = new Map<string, Entry>()
@@ -108,6 +108,29 @@ test('the aggregate detail exposes the same settings only when its timeline row 
   assert.equal(section({ ...aggregate, rows: [{ ...row, enabled: false }] }), null)
   assert.equal(render({ subject: { kind: 'row' }, t: String }), null)
   dispose()
+
+  let nextId = 0
+  const stubReact = {
+    useId: () => `:peak-${nextId++}:`,
+    useState: <T,>(initial: T) => [initial, () => {}] as const,
+    useSyncExternalStore: (subscribe: (cb: () => void) => () => void, getSnapshot: () => unknown) => {
+      void subscribe
+      return getSnapshot()
+    },
+  }
+  const mounted = mount({}, stubReact)
+  const renderSettings = mounted.entries.get(detail)
+  assert.ok(renderSettings)
+  const element = renderSettings({ subject: { kind: 'bundle', pkg: aggregate }, t: String })
+  assert.ok(element)
+  const rendered = (element.type as (props: unknown) => React.ReactElement)(element.props)
+  assert.equal((rendered.props as { className?: string }).className, 'dsh-peak-countdown-settings')
+  const children = React.Children.toArray((rendered.props as { children?: React.ReactNode }).children) as React.ReactElement[]
+  const style = children.find(child => child.type === 'style')
+  const cssText = String((style?.props as { children?: unknown } | undefined)?.children ?? '')
+  assert.match(cssText, /\[data-detail-document\][^}]*order:\s*-2/)
+  assert.match(cssText, /\[data-slot="plugins\.detail\.section"\]\s*>\s*\.dsh-peak-countdown-settings[^}]*order:\s*-1/)
+  mounted.dispose()
 })
 
 test('display preferences persist independently and survive a rejected write', () => {
