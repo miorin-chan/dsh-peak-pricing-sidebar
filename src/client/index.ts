@@ -14,6 +14,8 @@ const FOOTER_SLOT = 'sidebar.footer.action'
 const CONFIG_SLOT = 'plugins.bundle.config'
 const BUNDLE = '@miorin/dsh-peak-pricing-sidebar'
 const MINUTE = 60_000
+/** Half the width of the blend at each color change. */
+const BLEND = '3px'
 const COLORS = { peak: '#D97757', valley: '#4D6BFE', holiday: '#239668' } satisfies Record<PricingPeriod, string>
 const beijingClock = new Intl.DateTimeFormat(undefined, {
   timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -101,7 +103,9 @@ function PricingTimeline({ preference, t }: PropsLocale<typeof NS> & { preferenc
 
   const { period, start, end, segments } = timelineAt(now)
   const percent = (at: number) => 100 * (at - start) / (end - start)
-  const stops = segments.map(segment => `${COLORS[segment.period]} ${percent(segment.start)}% ${percent(segment.end)}%`)
+  // Neighboring colors blend across BLEND centered on each change; the outer ends keep their color.
+  const stops = segments.map(segment =>
+    `${COLORS[segment.period]} calc(${percent(segment.start)}% + ${BLEND}) calc(${percent(segment.end)}% - ${BLEND})`)
   const next = showCountdown ? nextChangeAt(now) : undefined
   const minutes = next === undefined ? undefined : Math.ceil((next - now) / MINUTE)
   const duration = minutes === undefined ? undefined : formatDuration(minutes, t)
@@ -116,7 +120,7 @@ function PricingTimeline({ preference, t }: PropsLocale<typeof NS> & { preferenc
     className: 'dsh-peak-pricing', role: 'img', title: caption, 'aria-label': `${caption} · ${intervals.join(' · ')}`,
     style: {
       '--dsh-peak-period-color': COLORS[period],
-      '--dsh-peak-line': `linear-gradient(to right, ${stops.join(', ')})`,
+      '--dsh-peak-line': `linear-gradient(in oklab to right, ${stops.join(', ')})`,
     } as CSSProperties,
   },
     createElement('style', null, STYLES),
