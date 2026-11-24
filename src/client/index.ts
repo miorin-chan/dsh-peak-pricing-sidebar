@@ -16,6 +16,8 @@ const BUNDLE = '@miorin/dsh-peak-pricing-sidebar'
 const MINUTE = 60_000
 /** Half the width of the blend at each color change. */
 const BLEND = '3px'
+/** Line marks keep each period's hue at one OKLCH lightness and a chroma cap, so no color reads heavier on the thin line. */
+const lineColor = (period: PricingPeriod) => `oklch(from ${COLORS[period]} 0.64 min(c, 0.15) h)`
 const COLORS = { peak: '#D97757', valley: '#4D6BFE', holiday: '#239668' } satisfies Record<PricingPeriod, string>
 const beijingClock = new Intl.DateTimeFormat(undefined, {
   timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -37,17 +39,17 @@ const STYLES = `
     container-type: inline-size;
   }
   .dsh-peak-pricing > span, .dsh-peak-pricing-countdown::before { corner-shape: round; }
-  /* The lines and the capsule ring share one row-wide gradient, aligned at their start, end, or center. */
-  .dsh-peak-pricing-line, .dsh-peak-pricing-countdown::before {
+  /* The lines, the dot, and the capsule ring share one row-wide gradient, aligned at their start, end, or center. */
+  .dsh-peak-pricing-line, .dsh-peak-pricing-dot, .dsh-peak-pricing-countdown::before {
     background: var(--dsh-peak-line) left / 100cqi 100% no-repeat;
   }
   .dsh-peak-pricing-line { block-size: 2px; border-radius: 2px 0 0 2px; }
   .dsh-peak-pricing-line:last-child { border-radius: 0 2px 2px 0; background-position: right; }
+  .dsh-peak-pricing-dot, .dsh-peak-pricing-countdown::before { background-position: center; }
   .dsh-peak-pricing-dot {
     inline-size: 7px;
     block-size: 7px;
     border-radius: 50%;
-    background: var(--dsh-peak-period-color);
   }
   .dsh-peak-pricing-countdown {
     position: relative;
@@ -70,7 +72,6 @@ const STYLES = `
     inset: 0;
     padding: 1px;
     border-radius: inherit;
-    background-position: center;
     mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
     mask-clip: content-box, border-box;
     mask-composite: exclude;
@@ -105,7 +106,7 @@ function PricingTimeline({ preference, t }: PropsLocale<typeof NS> & { preferenc
   const percent = (at: number) => 100 * (at - start) / (end - start)
   // Neighboring colors blend across BLEND centered on each change; the outer ends keep their color.
   const stops = segments.map(segment =>
-    `${COLORS[segment.period]} calc(${percent(segment.start)}% + ${BLEND}) calc(${percent(segment.end)}% - ${BLEND})`)
+    `${lineColor(segment.period)} calc(${percent(segment.start)}% + ${BLEND}) calc(${percent(segment.end)}% - ${BLEND})`)
   const next = showCountdown ? nextChangeAt(now) : undefined
   const minutes = next === undefined ? undefined : Math.ceil((next - now) / MINUTE)
   const duration = minutes === undefined ? undefined : formatDuration(minutes, t)
