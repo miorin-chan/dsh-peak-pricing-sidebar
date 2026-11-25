@@ -1,3 +1,11 @@
+import {
+  Button,
+  IconClockOutlineMedium,
+  IconRefreshOutlineRegular,
+  IconSlidersTwoOutlineMedium,
+  Input,
+  Switch,
+} from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import { createElement, useId, useState, useSyncExternalStore, type ChangeEvent, type KeyboardEvent } from 'react'
 import { formatDurationTemplate } from './duration.js'
@@ -49,101 +57,157 @@ export function countdownPreference(browser: PreferenceBrowser) {
 export type CountdownPreference = ReturnType<typeof countdownPreference>
 
 const STYLES = `
-  .dsh-peak-countdown-setting, .dsh-peak-countdown-format {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    min-block-size: 36px;
-    color: var(--dsw-alias-label-primary);
-    font: inherit;
-    text-align: start;
+.dsh-peak-countdown-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  container-type: inline-size;
+  color: var(--dsw-alias-label-primary);
+}
+[data-dsh-aggregate-member] .dsh-pp-head {
+  display: none;
+}
+.dsh-pp-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.dsh-pp-heading {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-pp-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg, 16px);
+  background: var(--dsw-alias-card-fill);
+  overflow: hidden;
+}
+.dsh-pp-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 16px;
+}
+.dsh-pp-row + .dsh-pp-row {
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+}
+.dsh-pp-format-row {
+  align-items: flex-start;
+}
+.dsh-pp-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  box-sizing: border-box;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+}
+.dsh-pp-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.dsh-pp-title {
+  font-size: 13.5px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-pp-toggle-label {
+  cursor: pointer;
+}
+.dsh-pp-desc,
+.dsh-pp-preview {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.dsh-pp-desc {
+  color: var(--dsw-alias-label-tertiary);
+}
+.dsh-pp-preview {
+  margin-top: 2px;
+  color: var(--dsw-alias-label-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.dsh-pp-preview[role='alert'] {
+  color: var(--dsw-alias-state-error-primary);
+}
+.dsh-pp-control {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+.dsh-pp-editor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+.dsh-pp-input {
+  width: 11rem;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.dsh-pp-input input {
+  font-family: var(--ds-font-family-code, ui-monospace, monospace);
+  font-size: 13px;
+}
+.dsh-pp-input:has(input[aria-invalid='true']) {
+  border-color: var(--dsw-alias-state-error-primary);
+}
+.dsh-pp-reset {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  flex: none;
+}
+.dsh-pp-error {
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-state-error-primary);
+  overflow-wrap: anywhere;
+}
+@media (pointer: coarse) {
+  .dsh-pp-input input {
+    font-size: 16px;
   }
-  .dsh-peak-countdown-setting {
+}
+@container (max-width: 520px) {
+  .dsh-pp-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .dsh-pp-copy {
+    flex: 1 1 calc(100% - 44px);
+  }
+  .dsh-pp-control {
     width: 100%;
-    padding: 3px 0;
-    border: 0;
-    background: transparent;
-    cursor: pointer;
-  }
-  .dsh-peak-countdown-format { flex-wrap: wrap; }
-  .dsh-peak-countdown-format-editor {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-inline-size: 0;
-    max-inline-size: 100%;
-  }
-  .dsh-peak-countdown-format-editor input, .dsh-peak-countdown-format-editor button {
     box-sizing: border-box;
-    min-block-size: 28px;
-    padding-inline: 8px;
-    border: 1px solid var(--dsw-alias-border-l3);
-    border-radius: 6px;
-    color: inherit;
-    font: inherit;
-    background: var(--dsw-alias-bg-layer-1);
+    padding-inline-start: 44px;
   }
-  .dsh-peak-countdown-format-editor input {
-    inline-size: 11rem;
-    min-inline-size: 0;
-    font-family: ui-monospace, monospace;
-  }
-  .dsh-peak-countdown-format-editor input::placeholder { color: var(--dsw-alias-label-secondary); }
-  .dsh-peak-countdown-format-editor input[aria-invalid='true'] { border-color: var(--dsw-alias-state-error-primary); }
-  .dsh-peak-countdown-format-editor button {
-    display: grid;
-    place-items: center;
-    inline-size: 28px;
-    padding: 0;
-    font-size: 18px;
-    line-height: 1;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-  .dsh-peak-countdown-format-editor button:disabled { cursor: default; opacity: 0.55; }
-  .dsh-peak-countdown-format-editor button:enabled:hover { background: var(--dsw-alias-interactive-bg-hover); }
-  .dsh-peak-countdown-format-note {
-    margin: 4px 0 0;
-    color: var(--dsw-alias-label-secondary);
-    font-size: 12px;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
-  }
-  .dsh-peak-countdown-format-note[role='alert'] { color: var(--dsw-alias-state-error-primary); }
-  .dsh-peak-countdown-setting:focus-visible, .dsh-peak-countdown-format-editor :focus-visible {
-    outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-brand-primary));
-    outline-offset: 2px;
-  }
-  .dsh-peak-countdown-switch-track {
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    flex: 0 0 36px;
-    block-size: 20px;
-    padding: 2px;
-    border-radius: 999px;
-    corner-shape: round;
-    background: var(--dsw-alias-border-l3);
-    box-shadow: inset 0 0 0 1px var(--dsw-alias-label-secondary);
-  }
-  .dsh-peak-countdown-switch-track::before {
-    content: '';
-    inline-size: 16px;
-    block-size: 16px;
-    border-radius: 50%;
-    corner-shape: round;
-    background: var(--dsw-alias-switch-thumb);
-  }
-  .dsh-peak-countdown-setting[aria-checked='true'] .dsh-peak-countdown-switch-track {
-    justify-content: flex-end;
-    background: var(--dsw-alias-brand-primary);
-    box-shadow: none;
-  }
-  .dsh-peak-countdown-setting[aria-checked='true'] .dsh-peak-countdown-switch-track::before {
-    background: var(--dsw-alias-label-primary-foreground);
-  }
-  .dsh-peak-countdown-save-error { margin: 4px 0 0; color: var(--dsw-alias-label-secondary); }
+}
 `
 
 export function CountdownSettings({ preference, t }: PropsLocale<typeof NS> & { preference: CountdownPreference }) {
@@ -167,44 +231,82 @@ export function CountdownSettings({ preference, t }: PropsLocale<typeof NS> & { 
     if (draft !== undefined && preview !== undefined) saveTemplate(candidate)
   }
 
-  return createElement('div', { className: 'dsh-peak-countdown-settings' },
+  return createElement('div', { className: 'dsh-peak-countdown-settings', 'data-dsh-peak-pricing-settings': '' },
     createElement('style', null, STYLES),
-    createElement('button', {
-      type: 'button', role: 'switch', className: 'dsh-peak-countdown-setting', 'aria-checked': enabled,
-      onClick: () => setFailed(!preference.setEnabled(!preference.getEnabled())),
-    },
-      t('showCountdown'),
-      createElement('span', { className: 'dsh-peak-countdown-switch-track', 'aria-hidden': true }),
+    createElement('div', { className: 'dsh-pp-head' },
+      createElement('h4', { className: 'dsh-pp-heading' }, t('sectionTitle')),
     ),
-    createElement('div', { className: 'dsh-peak-countdown-format' },
-      createElement('label', { htmlFor: inputId }, t('countdownFormat')),
-      createElement('div', { className: 'dsh-peak-countdown-format-editor' },
-        createElement('input', {
-          type: 'text', id: inputId, value: text, placeholder: t('localizedFormat'),
-          spellCheck: false, autoComplete: 'off', autoCapitalize: 'off',
-          'aria-describedby': `${inputId}-help ${inputId}-preview`,
-          'aria-invalid': preview === undefined || undefined,
-          onChange: ({ currentTarget }: ChangeEvent<HTMLInputElement>) => setDraft(currentTarget.value),
-          onBlur: commitTemplate,
-          onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
-            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-              event.preventDefault()
-              commitTemplate()
-            }
-          },
-        }),
-        createElement('button', {
-          type: 'button', title: resetLabel, 'aria-label': resetLabel,
-          disabled: text === '' && template === '', onClick: () => saveTemplate(''),
-        }, createElement('span', { 'aria-hidden': true }, '↺')),
+    createElement('div', { className: 'dsh-pp-card' },
+      createElement('div', { className: 'dsh-pp-row' },
+        createElement('span', { className: 'dsh-pp-icon', 'aria-hidden': true },
+          createElement(IconClockOutlineMedium, { size: 16 }),
+        ),
+        createElement('div', { className: 'dsh-pp-copy' },
+          createElement('span', {
+            className: 'dsh-pp-title dsh-pp-toggle-label',
+            onClick: () => setFailed(!preference.setEnabled(!preference.getEnabled())),
+          }, t('showCountdown')),
+          createElement('p', { className: 'dsh-pp-desc' }, t('showCountdownHint')),
+        ),
+        createElement('div', { className: 'dsh-pp-control' },
+          createElement(Switch, {
+            checked: enabled,
+            onChange: (next: boolean) => setFailed(!preference.setEnabled(next)),
+            label: t('showCountdown'),
+          }),
+        ),
       ),
+      createElement('div', { className: 'dsh-pp-row dsh-pp-format-row' },
+        createElement('span', { className: 'dsh-pp-icon', 'aria-hidden': true },
+          createElement(IconSlidersTwoOutlineMedium, { size: 16 }),
+        ),
+        createElement('div', { className: 'dsh-pp-copy' },
+          createElement('label', { htmlFor: inputId, className: 'dsh-pp-title' }, t('countdownFormat')),
+          createElement('p', { id: `${inputId}-help`, className: 'dsh-pp-desc' }, t('formatHelp')),
+          createElement('p', {
+            id: `${inputId}-preview`,
+            className: 'dsh-pp-preview',
+            role: preview === undefined ? 'alert' : undefined,
+          }, preview === undefined ? t('invalidFormat') : t('formatPreview', {
+            duration: candidate === '' ? `${EXAMPLE_TEMPLATE} → ${preview}` : preview,
+          })),
+        ),
+        createElement('div', { className: 'dsh-pp-control' },
+          createElement('div', { className: 'dsh-pp-editor' },
+            createElement(Input, {
+              type: 'text',
+              id: inputId,
+              className: 'dsh-pp-input',
+              value: text,
+              placeholder: t('localizedFormat'),
+              spellCheck: false,
+              autoComplete: 'off',
+              autoCapitalize: 'off',
+              'aria-describedby': `${inputId}-help ${inputId}-preview`,
+              'aria-invalid': preview === undefined || undefined,
+              onChange: ({ currentTarget }: ChangeEvent<HTMLInputElement>) => setDraft(currentTarget.value),
+              onBlur: commitTemplate,
+              onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                  event.preventDefault()
+                  commitTemplate()
+                }
+              },
+            }),
+            createElement(Button, {
+              variant: 'outline',
+              size: 'sm',
+              className: 'dsh-pp-reset',
+              icon: createElement(IconRefreshOutlineRegular, { size: 13 }),
+              title: resetLabel,
+              'aria-label': resetLabel,
+              disabled: text === '' && template === '',
+              onClick: () => saveTemplate(''),
+            }),
+          ),
+        ),
+      ),
+      failed && createElement('p', { className: 'dsh-pp-error', role: 'alert' }, t('saveFailed')),
     ),
-    createElement('p', { id: `${inputId}-help`, className: 'dsh-peak-countdown-format-note' }, t('formatHelp')),
-    createElement('p', {
-      id: `${inputId}-preview`, className: 'dsh-peak-countdown-format-note', role: preview === undefined ? 'alert' : undefined,
-    }, preview === undefined ? t('invalidFormat') : t('formatPreview', {
-      duration: candidate === '' ? `${EXAMPLE_TEMPLATE} → ${preview}` : preview,
-    })),
-    failed && createElement('p', { className: 'dsh-peak-countdown-save-error', role: 'alert' }, t('saveFailed')),
   )
 }

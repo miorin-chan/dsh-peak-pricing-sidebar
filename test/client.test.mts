@@ -13,14 +13,24 @@ type Entry = (props: { wide?: boolean; view?: string; t: (key: string) => string
   preference: CountdownPreference
 }> | null
 
+const fakePrimitives = {
+  Button: () => null,
+  Input: () => null,
+  Switch: () => null,
+  IconClockOutlineMedium: () => null,
+  IconRefreshOutlineRegular: () => null,
+  IconSlidersTwoOutlineMedium: () => null,
+}
+
 function loadClient(browser = {}, reactHooks: Record<string, unknown> = {}) {
   let plugin: { inject: string[]; apply: (ctx: unknown) => void } | undefined
   runInNewContext(readFileSync(new URL('../client.js', import.meta.url), 'utf8'), {
     window: { ...browser, __ModuleLoader__: { load: ({ id, factory }) => {
       assert.equal(id, bundleName)
       plugin = factory((name: string) => {
-        assert.equal(name, 'react')
-        return { ...React, ...reactHooks }
+        if (name === 'react') return { ...React, ...reactHooks }
+        if (name === '@deepseek-ai/dsh-client-ui-primitives') return fakePrimitives
+        throw new Error(`Unexpected module request: ${name}`)
       })
     } } },
   })
@@ -107,6 +117,12 @@ test('registers countdown settings only on its own bundle config slot without de
   const style = children.find(child => child.type === 'style')
   const cssText = String((style?.props as { children?: unknown } | undefined)?.children ?? '')
   assert.doesNotMatch(cssText, /plugins\.detail\.section/)
+  assert.match(cssText, /@container \(max-width: 520px\)/)
+  assert.match(cssText, /\[data-dsh-aggregate-member\]/)
+  const serialized = JSON.stringify(rendered, (_key, value) => typeof value === 'function' ? value.name : value)
+  assert.match(serialized, /Switch/)
+  assert.match(serialized, /Input/)
+  assert.match(serialized, /Button/)
   mounted.dispose()
 })
 
