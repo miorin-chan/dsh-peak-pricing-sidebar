@@ -9,12 +9,7 @@ const id = 'dsh-peak-pricing-sidebar'
 const bundleName = '@miorin/dsh-peak-pricing-sidebar'
 const footer = 'sidebar.footer.action'
 const config = 'plugins.bundle.config'
-const detail = 'plugins.detail.section'
-type DetailSubject = { kind: 'row' } | {
-  kind: 'bundle'
-  pkg: { name: string; enabled: boolean; rows: { rowId: string; moduleName: string; enabled: boolean }[] }
-}
-type Entry = (props: { wide?: boolean; view?: string; subject?: DetailSubject; t: (key: string) => string }) => React.ReactElement<{
+type Entry = (props: { wide?: boolean; view?: string; t: (key: string) => string }) => React.ReactElement<{
   preference: CountdownPreference
 }> | null
 
@@ -48,7 +43,7 @@ function mount(browser = {}, reactHooks: Record<string, unknown> = {}) {
     } },
     slots: {
       inject: (name: string, activate: () => () => void) => {
-        assert.ok(name === footer || name === config || name === detail)
+        assert.ok(name === footer || name === config)
         disposers.push(activate())
       },
       register: (meta: { name: string; id?: string; key?: string; order?: number; locale: string }, render: Entry) => {
@@ -56,11 +51,9 @@ function mount(browser = {}, reactHooks: Record<string, unknown> = {}) {
         if (meta.name === footer) {
           assert.equal(meta.id, id)
           assert.equal(meta.order, 200)
-        } else if (meta.name === config) {
-          assert.equal(meta.key, bundleName)
         } else {
-          assert.equal(meta.name, detail)
-          assert.equal(meta.id, id)
+          assert.equal(meta.name, config)
+          assert.equal(meta.key, bundleName)
         }
         entries.set(meta.name, render)
         return () => { entries.delete(meta.name) }
@@ -92,23 +85,7 @@ test('the distributed Client registers its wide footer and its own localized bun
   assert.equal(dictionaries.size, 0)
 })
 
-test('the aggregate detail exposes the same settings only when its timeline row is enabled', () => {
-  const { entries, dispose } = mount()
-  const render = entries.get(detail)
-  assert.ok(render)
-  const row = { rowId: id, moduleName: bundleName, enabled: true }
-  const aggregate = { name: '@miorin/dsh-atlas-list', enabled: true, rows: [row] }
-  const section = (pkg: typeof aggregate) => render({ subject: { kind: 'bundle', pkg }, t: String })
-  const standalone = entries.get(config)?.({ view: 'page', t: String })
-  assert.ok(standalone)
-  assert.equal(section(aggregate)?.props.preference, standalone.props.preference)
-  assert.equal(section({ ...aggregate, name: bundleName }), null)
-  assert.equal(section({ ...aggregate, enabled: false }), null)
-  assert.equal(section({ ...aggregate, rows: [] }), null)
-  assert.equal(section({ ...aggregate, rows: [{ ...row, enabled: false }] }), null)
-  assert.equal(render({ subject: { kind: 'row' }, t: String }), null)
-  dispose()
-
+test('registers countdown settings only on its own bundle config slot without detail-section hacks', () => {
   let nextId = 0
   const stubReact = {
     useId: () => `:peak-${nextId++}:`,
@@ -119,17 +96,17 @@ test('the aggregate detail exposes the same settings only when its timeline row 
     },
   }
   const mounted = mount({}, stubReact)
-  const renderSettings = mounted.entries.get(detail)
+  assert.equal(mounted.entries.size, 2)
+  const renderSettings = mounted.entries.get(config)
   assert.ok(renderSettings)
-  const element = renderSettings({ subject: { kind: 'bundle', pkg: aggregate }, t: String })
+  const element = renderSettings({ view: 'page', t: String })
   assert.ok(element)
   const rendered = (element.type as (props: unknown) => React.ReactElement)(element.props)
   assert.equal((rendered.props as { className?: string }).className, 'dsh-peak-countdown-settings')
   const children = React.Children.toArray((rendered.props as { children?: React.ReactNode }).children) as React.ReactElement[]
   const style = children.find(child => child.type === 'style')
   const cssText = String((style?.props as { children?: unknown } | undefined)?.children ?? '')
-  assert.match(cssText, /\[data-detail-document\][^}]*order:\s*-2/)
-  assert.match(cssText, /\[data-slot="plugins\.detail\.section"\]\s*>\s*\.dsh-peak-countdown-settings[^}]*order:\s*-1/)
+  assert.doesNotMatch(cssText, /plugins\.detail\.section/)
   mounted.dispose()
 })
 

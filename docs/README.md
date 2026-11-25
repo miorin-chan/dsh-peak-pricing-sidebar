@@ -41,8 +41,7 @@
 ## 开发与验证
 
 浏览器使用当前时间计算时段，每到整分钟更新，并在标签页重新可见时校准。
-在包含本插件且启用该行的聚合包详情页中，通过 `plugins.detail.section` 挂载倒计时设置，
-并使用与 `@deepseek-ai/dsh-client-ui-plugin-manager` 0.2.2-rc.5 对齐的 flex `order` 规则排在组件列表之前。
+倒计时设置只注册到自身详情页的 `plugins.bundle.config`，由聚合包运行时自动提取。
 界面通过 `sidebar.footer.action` 渲染在账号控件上方，侧栏收起时卸载计时器。
 账号栏布局依据 `@deepseek-ai/dsh-client-ui-sidebar` 0.2.2-rc.5 的 `SidebarRoot.tsx` 和 `SidebarRoot.module.css`。
 插件在该 slot 内贡献一整行，并沿用侧栏行的横向留白。

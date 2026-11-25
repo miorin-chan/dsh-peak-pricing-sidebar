@@ -12,7 +12,6 @@ import { nextChangeAt, timelineAt, type PricingPeriod } from './schedule.js'
 
 const FOOTER_SLOT = 'sidebar.footer.action'
 const CONFIG_SLOT = 'plugins.bundle.config'
-const DETAIL_SLOT = 'plugins.detail.section'
 const BUNDLE = '@miorin/dsh-peak-pricing-sidebar'
 const MINUTE = 60_000
 /** Half the width of the blend at each color change. */
@@ -147,13 +146,5 @@ export function apply(ctx: Context) {
   ctx.slots.inject(CONFIG_SLOT, () => ctx.slots.register({ name: CONFIG_SLOT, key: BUNDLE, locale: NS },
     ({ view, t }: PropsRuntime<typeof CONFIG_SLOT> & PropsLocale<typeof NS>) =>
       view === 'page' ? createElement(CountdownSettings, { preference, t }) : null,
-  ))
-  ctx.slots.inject(DETAIL_SLOT, () => ctx.slots.register({ name: DETAIL_SLOT, id: NS, locale: NS },
-    ({ subject, t }: PropsRuntime<typeof DETAIL_SLOT> & PropsLocale<typeof NS>) => {
-      if (subject.kind !== 'bundle' || subject.pkg.name === BUNDLE || !subject.pkg.enabled) return null
-      const ownsTimeline = subject.pkg.rows.some(row =>
-        row.rowId === NS && row.moduleName === BUNDLE && row.enabled)
-      return ownsTimeline ? createElement(CountdownSettings, { preference, t }) : null
-    },
   ))
 }
