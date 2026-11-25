@@ -1,7 +1,6 @@
 {
   "name": "@miorin/dsh-peak-pricing-sidebar",
   "version": "0.1.0",
-  "private": true,
   "license": "MIT",
   "description": "Shows a 12-hour line of DeepSeek peak, off-peak and holiday hours above the account row, with a dot marking now.",
   "type": "module",
@@ -69,5 +68,17 @@
     "esbuild": "0.28.2",
     "react": "18.3.1",
     "typescript": "5.7.3"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/miorin-chan/dsh-peak-pricing-sidebar.git"
+  },
+  "homepage": "https://github.com/miorin-chan/dsh-peak-pricing-sidebar#readme",
+  "bugs": {
+    "url": "https://github.com/miorin-chan/dsh-peak-pricing-sidebar/issues"
   }
 }
