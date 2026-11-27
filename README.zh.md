@@ -10,3 +10,11 @@
 
 时段按 DeepSeek 直连 API 的北京时间规则计算。
 节假日覆盖和开发检查见[项目文档](docs/README.md)。
+
+## 实拍截图
+
+在固定演示时刻，侧栏时间条显示距离下一次峰谷切换的倒计时。
+
+![带有下一次峰谷切换倒计时的侧栏时间条](docs/assets/screenshots/main-light.png)
+
+[深色主题](docs/assets/screenshots/main-dark.png)

@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "峰谷时间",
-    "description": "在左侧账号栏上方用一条线显示 DeepSeek 的峰时、谷时和节假日，覆盖当前时间前后各 6 小时。"
+    "description": "在左侧账号栏上方用一条线显示 DeepSeek 的峰时、谷时和节假日，覆盖当前时间前后各 6 小时。",
+    "detail": "docs/DETAIL.zh.md"
   }
 }
