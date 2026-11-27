@@ -1,6 +1,7 @@
 # 峰谷时间项目文档
 
-[使用说明](../README.zh.md) · [English](../README.md) · [开发约定](../AGENTS.local.md)
+- [产品设计](../DESIGN.md)：问题定位、目标体验、边界与成功标准。
+- [使用说明](../README.zh.md) · [English](../README.md) · [开发约定](../AGENTS.local.md)
 
 ## 时段规则
 
