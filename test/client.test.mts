@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { test } from 'node:test'
 import * as React from 'react'
+import * as jsxRuntime from 'react/jsx-runtime'
 import type { CountdownPreference } from '../src/client/countdown-settings.ts'
 
 const id = 'dsh-peak-pricing-sidebar'
@@ -29,6 +30,7 @@ function loadClient(browser = {}, reactHooks: Record<string, unknown> = {}) {
       assert.equal(id, bundleName)
       plugin = factory((name: string) => {
         if (name === 'react') return { ...React, ...reactHooks }
+        if (name === 'react/jsx-runtime') return jsxRuntime
         if (name === '@deepseek-ai/dsh-client-ui-primitives') return fakePrimitives
         throw new Error(`Unexpected module request: ${name}`)
       })
@@ -113,13 +115,14 @@ test('registers countdown settings only on its own bundle config slot without de
   assert.ok(element)
   const rendered = (element.type as (props: unknown) => React.ReactElement)(element.props)
   assert.equal((rendered.props as { className?: string }).className, 'dsh-peak-countdown-settings')
-  const children = React.Children.toArray((rendered.props as { children?: React.ReactNode }).children) as React.ReactElement[]
+  const panel = (rendered.type as (props: unknown) => React.ReactElement)(rendered.props)
+  const children = React.Children.toArray((panel.props as { children?: React.ReactNode }).children) as React.ReactElement[]
   const style = children.find(child => child.type === 'style')
   const cssText = String((style?.props as { children?: unknown } | undefined)?.children ?? '')
   assert.doesNotMatch(cssText, /plugins\.detail\.section/)
   assert.match(cssText, /@container \(max-width: 520px\)/)
   assert.match(cssText, /\[data-dsh-aggregate-member\]/)
-  const serialized = JSON.stringify(rendered, (_key, value) => typeof value === 'function' ? value.name : value)
+  const serialized = JSON.stringify(panel, (_key, value) => typeof value === 'function' ? value.name : value)
   assert.match(serialized, /Switch/)
   assert.match(serialized, /Input/)
   assert.match(serialized, /Button/)
